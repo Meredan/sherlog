@@ -1,0 +1,10 @@
+[research]
+model = "scripted-research-1"
+max_steps = 6
+temperature = "0,7"
+
+[scraper]
+batch_size = 5
+
+[support]
+escalate_after = 3
