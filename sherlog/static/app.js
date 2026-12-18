@@ -11,6 +11,7 @@ const TEXT = {
   noFailure: "No failure found in this log.",
   incomplete: "incomplete – step limit reached",
   llmMissing: "LLM is not configured. Set LLM_API_KEY and LLM_MODEL in .env and restart.",
+  replay: "Demo service is not running – replaying a recorded log instead.",
   copied: "Copied",
   tooLarge: "That file is larger than 5 MB.",
   notText: "That does not look like a text log.",
@@ -19,6 +20,8 @@ const TEXT = {
 
 const COPIED_MS = 2000;
 const CLOCK_MS = 10000;
+const USER_PICK_MS = 10000;
+const REPLAY_BANNER_MS = 6000;
 
 const state = {
   incidents: new Map(),
@@ -36,6 +39,8 @@ const ui = {
 
 let detailRequest = 0;
 let pendingSteps = [];
+let userPickedAt = 0;
+let replayUntil = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -105,9 +110,70 @@ function renderStatus() {
   setPill("pill-watch", status.watch.active ? "ok" : "off", `Watching${file}`);
   setPill("pill-demo", status.demo_service.reachable ? "ok" : "problem");
   setPill("pill-voice", status.voice.enabled ? "ok" : "off");
+  syncBreakIt();
   const banner = $("banner");
+  if (Date.now() < replayUntil) {
+    banner.textContent = TEXT.replay;
+    banner.hidden = false;
+    return;
+  }
   banner.textContent = status.llm.configured ? "" : TEXT.llmMissing;
   banner.hidden = status.llm.configured;
+}
+
+function syncBreakIt() {
+  const scenarios = state.config?.scenarios ?? [];
+  $("break-it").hidden = !(state.status?.watch.active && scenarios.length > 0);
+}
+
+function showReplayBanner() {
+  replayUntil = Date.now() + REPLAY_BANNER_MS;
+  renderStatus();
+  window.setTimeout(renderStatus, REPLAY_BANNER_MS);
+}
+
+function renderBreakButtons() {
+  const scenarios = state.config?.scenarios ?? [];
+  $("break-buttons").replaceChildren(
+    ...scenarios.map((scenario) =>
+      el("button", {
+        type: "button",
+        class: "btn break",
+        testid: `break-${scenario.id}`,
+        text: scenario.button_label,
+        on: { click: () => triggerScenario(scenario) },
+      }),
+    ),
+  );
+}
+
+async function triggerScenario(scenario) {
+  const button = document.querySelector(`[data-testid="break-${CSS.escape(scenario.id)}"]`);
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  button.textContent = "…";
+  try {
+    const result = await post(`/api/demo/trigger/${encodeURIComponent(scenario.id)}`);
+    if (result?.mode === "replay") showReplayBanner();
+  } catch (error) {
+    console.warn(error.detail ?? error);
+  } finally {
+    button.disabled = false;
+    button.textContent = scenario.button_label;
+  }
+}
+
+async function resetFleet() {
+  const button = $("reset");
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    await post("/api/demo/reset");
+  } catch (error) {
+    console.warn(error.detail ?? error);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function incidentRow(incident) {
@@ -480,7 +546,8 @@ async function loadDetail() {
   render();
 }
 
-function selectIncident(id) {
+function selectIncident(id, { user = true } = {}) {
+  if (user) userPickedAt = Date.now();
   if (state.selectedId !== id) {
     state.selectedId = id;
     state.detail = null;
@@ -494,6 +561,13 @@ async function loadIncidents() {
   const incidents = await get("/api/incidents");
   state.incidents = new Map(incidents.map((incident) => [incident.id, incident]));
   renderList();
+}
+
+function onCreated(summary) {
+  state.incidents.set(summary.id, summary);
+  renderList();
+  const pinned = userPickedAt > 0 && Date.now() - userPickedAt < USER_PICK_MS && state.selectedId !== summary.id;
+  if (!pinned) selectIncident(summary.id, { user: false });
 }
 
 function onSummary(summary) {
@@ -528,7 +602,7 @@ function onFinished({ incident_id: id }) {
 function connect() {
   const source = new EventSource("/api/stream");
   const listen = (name, handler) => source.addEventListener(name, (event) => handler(JSON.parse(event.data)));
-  listen("incident.created", onSummary);
+  listen("incident.created", onCreated);
   listen("incident.updated", onSummary);
   listen("analysis.step", onStep);
   listen("analysis.completed", onFinished);
@@ -615,6 +689,9 @@ function setUpDialog() {
     tab.addEventListener("click", () => showTab(tab.dataset.tab));
   }
   $("new-form").addEventListener("submit", submitDialog);
+  $("reset").addEventListener("click", () => {
+    resetFleet();
+  });
 }
 
 async function loadConfig() {
@@ -622,6 +699,8 @@ async function loadConfig() {
   $("sample-select").replaceChildren(
     ...state.config.scenarios.map((scenario) => el("option", { value: scenario.id, text: scenario.title })),
   );
+  renderBreakButtons();
+  syncBreakIt();
 }
 
 setUpDialog();
