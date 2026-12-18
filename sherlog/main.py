@@ -1,7 +1,7 @@
 """Sherlog HTTP application.
 
-Phase 3 wires the store, the event bus, health, config, the SSE stream and the
-tunnel block. The watcher and the worker join this lifespan in later phases.
+The lifespan loads the store, checks the LLM, and runs the analysis worker.
+The watcher joins in a later phase.
 """
 
 import asyncio
@@ -20,6 +20,7 @@ from sherlog.events import EventBus
 from sherlog.routes import meta, stream
 from sherlog.scenarios import load_scenarios
 from sherlog.store import Store
+from sherlog.worker import Worker
 
 STATIC_DIR = Path(__file__).parent / "static"
 LLM_CHECK_INTERVAL_S = 60.0
@@ -71,18 +72,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         await check_llm()
         # Plain tasks, not a TaskGroup: tests enter and leave the lifespan on different tasks.
-        tasks = [
-            asyncio.create_task(_every(LLM_CHECK_INTERVAL_S, check_llm)),
-            asyncio.create_task(_every(STATUS_INTERVAL_S, publish_status)),
-        ]
-        try:
-            yield
-        finally:
-            for task in tasks:
-                task.cancel()
-            for task in tasks:
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+        async with llm.make_client(resolved) as client:
+            app.state.worker = Worker(resolved, app.state.store, app.state.bus, client)
+            tasks = [
+                asyncio.create_task(app.state.worker.run_forever()),
+                asyncio.create_task(_every(LLM_CHECK_INTERVAL_S, check_llm)),
+                asyncio.create_task(_every(STATUS_INTERVAL_S, publish_status)),
+            ]
+            try:
+                yield
+            finally:
+                for task in tasks:
+                    task.cancel()
+                for task in tasks:
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
 
     app = FastAPI(title="Sherlog", lifespan=lifespan)
     app.state.settings = resolved
