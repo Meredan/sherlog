@@ -4,29 +4,54 @@ Sherlog is the on-call engineer for your AI agents. When one breaks, it investig
 
 <!-- TODO: add docs/screenshot.png from an end-to-end run. -->
 
-## Setup
+## Run the demo in 5 steps
 
-Python 3.12 and [uv](https://docs.astral.sh/uv/) are required. From this directory, copy the example environment and install the project:
+You need Python 3.12 and [uv](https://docs.astral.sh/uv/). Run every command from this directory.
+
+**1. Install.**
 
 ```bash
 cp .env.example .env
 uv sync
 ```
 
-The default backend is OpenAI-compatible. The test suite points it at the fake LLM, so `LLM_API_KEY` can stay empty while you try the page. A live investigation uses a Grok subscription. See [Swap the LLM](#swap-the-llm).
-
-## Run
-
-Start the agent fleet and Sherlog from this directory, each in its own terminal. The fleet listens on `127.0.0.1:8081`. Sherlog listens on `127.0.0.1:8000`.
+**2. Connect an LLM.** Open `.env` and pick one backend. A Grok subscription:
 
 ```bash
-python -m fleet
-python -m sherlog serve
+LLM_BACKEND=grok_cli
+GROK_HOME=/home/you/grok-b
 ```
 
-With uv, those commands are `uv run python -m fleet` and `uv run python -m sherlog serve`. Open <http://127.0.0.1:8000>.
+Or any OpenAI-compatible API, for example xAI:
 
-Sherlog watches `logs/fleet.log`. The pills in the header show the LLM, the watch, and the fleet. Press a Break it button to open an incident. When the fleet is down, the same button replays the saved sample.
+```bash
+LLM_BACKEND=openai
+LLM_BASE_URL=https://api.x.ai/v1
+LLM_API_KEY=your-key
+LLM_MODEL=your-model
+```
+
+More options are in [Swap the LLM](#swap-the-llm).
+
+**3. Start the agent fleet and Sherlog.** One script starts both. Ctrl+C stops both.
+
+```bash
+./scripts/dev.sh
+```
+
+The fleet listens on `127.0.0.1:8081`, Sherlog on `127.0.0.1:8000`.
+
+**4. Open the page.** Go to <http://127.0.0.1:8000>. On a remote server, open a tunnel first and then use the same address:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 you@your-server
+```
+
+The pills in the header should show the LLM, the watch, and the fleet as ready.
+
+**5. Break something.** Press one of the three Break it buttons (see [Demo](#demo)). The fleet writes an error into `logs/fleet.log`, Sherlog opens an incident, streams the investigation, and shows the cause with a proposed diff. Then the "Incoming call from Sherlog" banner appears. When the fleet is down, the same button replays the saved sample.
+
+The voice call needs `MAZED_ENABLED=true`, `VOICE_TOKEN`, the LiveKit keys and the Mazed key in `.env`, plus the voice agent in a third terminal: `uv run python -m sherlog.voice_agent dev`. Without them, the demo still runs up to the report.
 
 To investigate one log without the page:
 
