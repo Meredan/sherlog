@@ -5,7 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from sherlog.agent.grok_backend import _child_env, check_grok, grok_followup, run_grok_analysis
+from sherlog.agent.grok_backend import (
+    PREVIEW_MAX,
+    SUMMARY_MAX,
+    _child_env,
+    check_grok,
+    grok_followup,
+    run_grok_analysis,
+)
 from sherlog.config import Settings
 from sherlog.ingest import create_incident
 from sherlog.llm import check
@@ -100,6 +107,27 @@ if mode == "invalid" and not resume:
     emit({"type": "text", "data": "no report yet"})
     emit({"type": "end", "stopReason": "end_turn", "sessionId": session})
     raise SystemExit(0)
+
+if mode == "long" and not resume:
+    emit(
+        {
+            "type": "tool_call",
+            "toolCallId": "call-long",
+            "toolName": "read_file",
+            "status": "pending",
+            "rawInput": {"target_file": "src/agents/scraper.py"},
+        }
+    )
+    blob = "long-file " + ("x" * (200 * 1024))
+    emit(
+        {
+            "type": "tool_call_update",
+            "toolCallId": "call-long",
+            "status": "completed",
+            "content": [{"type": "content", "content": {"type": "text", "text": blob}}],
+            "rawOutput": {"type": "ReadFile"},
+        }
+    )
 
 emit({"type": "thought", "data": "Looking"})
 emit({"type": "available_commands", "tools": []})
@@ -303,6 +331,29 @@ async def test_steps_report_and_workspace(tmp_path, monkeypatch):
     assert "--session-id" in argv
     assert "--cwd" in argv
     assert str(workspace.resolve()) in argv
+
+
+async def test_long_tool_update_line_finishes_with_a_short_preview(tmp_path, monkeypatch):
+    script, _record, _signal_path, env = _install_fake(tmp_path, "long")
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    settings = _settings(tmp_path, script)
+    incident = _incident(settings)
+    (tmp_path / "report.json").write_text(
+        json.dumps(_report_payload(Path(incident.log_file).name)), encoding="utf-8"
+    )
+    steps = []
+    report = await run_grok_analysis(incident, settings=settings, on_step=steps.append)
+
+    assert [step.status for step in steps] == ["running", "ok", "running", "ok"]
+    assert steps[1].tool == "read_file"
+    assert steps[1].result_preview.startswith("long-file ")
+    assert len(steps[1].result_preview) == PREVIEW_MAX
+    assert len(steps[1].result_preview) < 200 * 1024
+    assert len(steps[1].result_summary) <= SUMMARY_MAX
+    assert "def save_results" in steps[3].result_preview
+    assert report.incomplete is False
+    assert report.root_cause.file == "agents/scraper.py"
 
 
 async def test_step_limit_sends_sigterm_and_one_resume(tmp_path, monkeypatch):

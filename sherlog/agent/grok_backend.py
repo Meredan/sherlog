@@ -42,6 +42,8 @@ _KILL_GRACE_S = 1.0
 _RETRY_PROMPT = "Output only the report JSON now."
 _FORCE_PROMPT = "Stop investigating. Output the report JSON now."
 _UNREACHABLE = "LLM is not reachable at grok"
+# One streaming-json line can carry a whole file. The default StreamReader cap is 64 KiB.
+_STDOUT_LIMIT = 16 * 1024 * 1024
 
 
 def prepare_workspace(settings: Settings, incident: Incident) -> Path:
@@ -390,9 +392,47 @@ async def _spawn(argv: list[str], env: dict[str, str], workspace: Path) -> async
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             start_new_session=True,
+            limit=_STDOUT_LIMIT,
         )
     except OSError as error:
         raise AnalysisError(_UNREACHABLE) from error
+
+
+def _newline_still_pending(error: BaseException) -> bool:
+    """Whether ``readline`` left the rest of an over-long line in the pipe.
+
+    When the separator was already buffered, ``readline`` drops that line,
+    including the newline, and then raises. Reading more would drop the next
+    event. ``Separator is not found`` means the buffer was cleared and the
+    remainder is still unread.
+    """
+    return "not found" in str(error)
+
+
+async def _discard_until_newline(stream: asyncio.StreamReader, deadline: float) -> str:
+    """Drop bytes through the next newline and no further. ``ok``, ``eof``, or ``timeout``."""
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return "timeout"
+        # StreamReader cannot unread. Drop only the buffered prefix, and stop at its newline.
+        pending = stream._buffer
+        if pending:
+            index = pending.find(b"\n")
+            take = len(pending) if index < 0 else index + 1
+            del pending[:take]
+            stream._maybe_resume_transport()
+            if index >= 0:
+                return "ok"
+            continue
+        try:
+            one = await asyncio.wait_for(stream.read(1), remaining)
+        except TimeoutError:
+            return "timeout"
+        if not one:
+            return "eof"
+        if one == b"\n":
+            return "ok"
 
 
 async def _read_stream(proc: asyncio.subprocess.Process, steps: _Steps, deadline: float) -> str:
@@ -405,6 +445,13 @@ async def _read_stream(proc: asyncio.subprocess.Process, steps: _Steps, deadline
             line = await asyncio.wait_for(proc.stdout.readline(), remaining)
         except TimeoutError:
             return "timeout"
+        except (ValueError, asyncio.LimitOverrunError) as error:
+            # Still past the reader limit: an unknown event, never an internal error.
+            if _newline_still_pending(error):
+                outcome = await _discard_until_newline(proc.stdout, deadline)
+                if outcome != "ok":
+                    return outcome
+            continue
         if not line:
             return "eof"
         steps.feed(line.decode("utf-8", "replace"))
@@ -628,6 +675,7 @@ async def _capture(settings: Settings, argv: list[str]) -> tuple[int, str]:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             start_new_session=True,
+            limit=_STDOUT_LIMIT,
         )
     except OSError:
         return 1, ""
