@@ -1,7 +1,7 @@
 """Sherlog HTTP application.
 
 The lifespan loads the store, checks the LLM, and runs the analysis worker.
-The watcher joins in a later phase.
+When ``WATCH_FILE`` is set it also tails that file.
 """
 
 import asyncio
@@ -17,14 +17,16 @@ from starlette.responses import JSONResponse
 from sherlog import llm
 from sherlog.config import Settings, get_settings
 from sherlog.events import EventBus
-from sherlog.routes import incidents, meta, stream
+from sherlog.routes import demo, incidents, meta, stream
 from sherlog.scenarios import load_scenarios
 from sherlog.store import Store
+from sherlog.watcher import Watcher
 from sherlog.worker import Worker
 
 STATIC_DIR = Path(__file__).parent / "static"
 LLM_CHECK_INTERVAL_S = 60.0
 STATUS_INTERVAL_S = 10.0
+DEMO_CHECK_INTERVAL_S = 10.0
 TUNNEL_HEADERS = {"x-forwarded-for", "x-forwarded-host", "forwarded", "cf-connecting-ip", "cf-ray"}
 
 
@@ -70,15 +72,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async def publish_status() -> None:
             app.state.bus.publish("status", app.state.get_status())
 
+        async def check_demo() -> None:
+            app.state.demo_reachable = await demo.probe(resolved)
+
         await check_llm()
+        await check_demo()
         # Plain tasks, not a TaskGroup: tests enter and leave the lifespan on different tasks.
         async with llm.make_client(resolved) as client:
             app.state.worker = Worker(resolved, app.state.store, app.state.bus, client)
+            watcher = None
+            if resolved.watch_path is not None:
+                watcher = Watcher(resolved, app.state.store, app.state.bus, app.state.worker)
+                app.state.watch_active = True
+            app.state.watcher = watcher
             tasks = [
                 asyncio.create_task(app.state.worker.run_forever()),
                 asyncio.create_task(_every(LLM_CHECK_INTERVAL_S, check_llm)),
                 asyncio.create_task(_every(STATUS_INTERVAL_S, publish_status)),
+                asyncio.create_task(_every(DEMO_CHECK_INTERVAL_S, check_demo)),
             ]
+            if watcher is not None:
+                tasks.append(asyncio.create_task(watcher.run_forever()))
             try:
                 yield
             finally:
@@ -101,6 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     }
     app.state.watch_active = False
     app.state.demo_reachable = False
+    app.state.watcher = None
 
     def get_status() -> dict:
         status = app.state.llm_status
@@ -119,6 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(TunnelBlock)
     app.include_router(meta.router)
     app.include_router(incidents.router)
+    app.include_router(demo.router)
     app.include_router(stream.router)
     # After the API routes, or the static mount would swallow /api.
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
