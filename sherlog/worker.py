@@ -14,6 +14,7 @@ from sherlog.config import Settings
 from sherlog.events import EventBus
 from sherlog.models import Incident, IncidentSummary, Report, Step
 from sherlog.store import Store
+from sherlog.voice_call import place_call
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,15 @@ class Worker:
         self._store.update(incident)
         self._bus.publish(*event)
         self._publish_updated(incident)
+        if report is not None:
+            self._maybe_call(incident)
+
+    def _maybe_call(self, incident: Incident) -> None:
+        """A failed call must not change the report the worker just stored."""
+        try:
+            place_call(incident, self._settings, self._bus)
+        except Exception:
+            logger.warning("voice call failed for %s", incident.id)
 
     async def _analyse(self, incident: Incident) -> Report:
         if self._settings.llm_backend == "grok_cli":
