@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sherlog</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">🔎</span>
+        <div>
+          <h1>Sherlog</h1>
+          <p>finds the root cause, proposes the fix</p>
+        </div>
+      </div>
+      <div class="pills" id="pills">
+        <p class="pill" data-testid="pill-llm" data-state="off"><span class="dot" aria-hidden="true"></span><span class="pill-text">LLM</span></p>
+        <p class="pill" data-testid="pill-watch" data-state="off"><span class="dot" aria-hidden="true"></span><span class="pill-text">Watching</span></p>
+        <p class="pill" data-testid="pill-demo" data-state="off"><span class="dot" aria-hidden="true"></span><span class="pill-text">Demo service</span></p>
+        <p class="pill" data-testid="pill-voice" data-state="off"><span class="dot" aria-hidden="true"></span><span class="pill-text">Voice</span></p>
+      </div>
+    </header>
+    <div class="toolbar">
+      <div class="breaks" id="breaks"></div>
+      <div class="toolbar-end">
+        <button type="button" data-testid="reset">Reset</button>
+        <button type="button" class="primary" data-testid="new-analysis">+ New analysis</button>
+      </div>
+    </div>
+    <div id="banner-slot"></div>
+    <main class="board">
+      <section data-testid="col-incidents" aria-label="Incidents"></section>
+      <section data-testid="col-investigation" aria-label="Investigation"></section>
+      <section data-testid="col-report" aria-label="Report"></section>
+    </main>
+    <dialog id="new-dialog" aria-labelledby="dialog-title">
+      <form method="dialog" id="analyze-form">
+        <header class="dialog-head">
+          <h2 id="dialog-title">New analysis</h2>
+          <button type="button" class="ghost" id="dialog-close" aria-label="Close">Close</button>
+        </header>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-testid="tab-sample" aria-selected="true">Sample</button>
+          <button type="button" role="tab" data-testid="tab-paste" aria-selected="false">Paste</button>
+          <button type="button" role="tab" data-testid="tab-upload" aria-selected="false">Upload</button>
+        </div>
+        <div class="tab-panel" data-panel="sample">
+          <label for="sample-select">Recorded example</label>
+          <select id="sample-select" data-testid="sample-select"></select>
+        </div>
+        <div class="tab-panel" data-panel="paste" hidden>
+          <label for="paste-text">Log text</label>
+          <textarea id="paste-text" data-testid="paste-text" rows="12" spellcheck="false"></textarea>
+        </div>
+        <div class="tab-panel" data-panel="upload" hidden>
+          <label for="upload-file">Log file</label>
+          <input id="upload-file" data-testid="upload-file" type="file" />
+        </div>
+        <p class="dialog-error" data-testid="dialog-error" hidden></p>
+        <footer class="dialog-foot">
+          <button type="submit" class="primary" data-testid="analyze">Analyze</button>
+        </footer>
+      </form>
+    </dialog>
+    <div id="voice-widget"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
