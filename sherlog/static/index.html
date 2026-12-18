@@ -1,10 +1,87 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <title>Sherlog</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <p>Sherlog</p>
+    <header class="top">
+      <div class="top-row">
+        <div class="brand">
+          <h1><span aria-hidden="true">🔎</span> Sherlog</h1>
+          <p class="tagline">on-call for your AI agents</p>
+        </div>
+        <div class="pills">
+          <span class="pill" role="img" id="pill-llm" data-testid="pill-llm" data-state="off" aria-label="LLM: off">LLM</span>
+          <span class="pill" role="img" id="pill-watch" data-testid="pill-watch" data-state="off" aria-label="Watching: off">Watching</span>
+          <span class="pill" role="img" id="pill-demo" data-testid="pill-demo" data-state="off" aria-label="Agent fleet: off">Agent fleet</span>
+          <span class="pill" role="img" id="pill-voice" data-testid="pill-voice" data-state="off" aria-label="Voice: off">Voice</span>
+        </div>
+      </div>
+      <div class="top-row">
+        <!-- Break-it controls are filled in when live watch exists. -->
+        <div class="break-it" id="break-it" hidden>
+          <span class="break-buttons" id="break-buttons"></span>
+          <button type="button" class="btn" id="reset" data-testid="reset">Reset</button>
+        </div>
+        <button type="button" class="btn primary push-right" id="new-analysis" data-testid="new-analysis">+ New analysis</button>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" data-testid="banner" role="status" hidden></div>
+
+    <main class="columns">
+      <section class="column" data-testid="col-incidents" aria-labelledby="h-incidents">
+        <h2 class="column-title" id="h-incidents">Incidents</h2>
+        <div id="incident-list"></div>
+      </section>
+      <section class="column" data-testid="col-investigation" aria-labelledby="h-investigation">
+        <h2 class="column-title" id="h-investigation">Investigation</h2>
+        <div id="investigation"></div>
+      </section>
+      <section class="column" data-testid="col-report" aria-labelledby="h-report">
+        <h2 class="column-title" id="h-report">Report</h2>
+        <div id="report-view"></div>
+        <div id="conversation"></div>
+        <form class="ask" id="ask-form" hidden>
+          <input type="text" id="ask-input" data-testid="ask-input" maxlength="500" placeholder="Ask a follow-up…" aria-label="Ask a follow-up" autocomplete="off" />
+          <button type="submit" class="btn" data-testid="ask-send">Ask</button>
+        </form>
+        <div id="voice-widget"></div>
+      </section>
+    </main>
+
+    <dialog id="new-dialog" aria-labelledby="dialog-title">
+      <form id="new-form" novalidate>
+        <div class="dialog-head">
+          <h2 id="dialog-title">New analysis</h2>
+          <button type="button" class="btn quiet" id="dialog-close" aria-label="Close">×</button>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" class="tab" id="tab-sample" data-testid="tab-sample" data-tab="sample" aria-controls="panel-sample" aria-selected="true">Sample</button>
+          <button type="button" role="tab" class="tab" id="tab-paste" data-testid="tab-paste" data-tab="paste" aria-controls="panel-paste" aria-selected="false">Paste</button>
+          <button type="button" role="tab" class="tab" id="tab-upload" data-testid="tab-upload" data-tab="upload" aria-controls="panel-upload" aria-selected="false">Upload</button>
+        </div>
+        <div role="tabpanel" id="panel-sample" aria-labelledby="tab-sample">
+          <select id="sample-select" data-testid="sample-select" aria-label="Sample"></select>
+        </div>
+        <div role="tabpanel" id="panel-paste" aria-labelledby="tab-paste" hidden>
+          <textarea id="paste-text" data-testid="paste-text" rows="12" spellcheck="false" aria-label="Log text"></textarea>
+        </div>
+        <div role="tabpanel" id="panel-upload" aria-labelledby="tab-upload" hidden>
+          <input type="file" id="upload-file" data-testid="upload-file" aria-label="Log file" />
+        </div>
+        <p class="dialog-error" id="dialog-error" data-testid="dialog-error" role="alert"></p>
+        <div class="dialog-foot">
+          <button type="submit" class="btn primary" id="analyze" data-testid="analyze">Analyze</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
   </body>
 </html>
