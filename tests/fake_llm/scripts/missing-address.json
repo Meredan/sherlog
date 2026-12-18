@@ -1,0 +1,44 @@
+{
+  "rounds": [
+    {"tool_calls": [{"name": "log_overview", "arguments": {"file": "{log_file}"}}]},
+    {"tool_calls": [{"name": "search_logs", "arguments": {"pattern": "TypeError"}}]},
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "tools/crm.py"}}]}
+  ],
+  "report": {
+    "summary": "Creating a ticket fails because the customer has no address.",
+    "no_failure_found": false,
+    "symptom": "POST /tickets answers with HTTP 500 and a TypeError.",
+    "root_cause": {
+      "description": "shipping_city reads the city although the address is missing.",
+      "category": "code",
+      "file": "tools/crm.py",
+      "find": "return customer[\"address\"][\"city\"]"
+    },
+    "evidence": [
+      {
+        "kind": "log",
+        "find_in_log": "TypeError: 'NoneType' object is not subscriptable",
+        "why": "The traceback ends on a missing address."
+      },
+      {
+        "kind": "source",
+        "file": "tools/crm.py",
+        "find": "return customer[\"address\"][\"city\"]",
+        "why": "The address is read without a check."
+      }
+    ],
+    "fix": {
+      "explanation": "Treat a missing address as empty instead of subscripting None.",
+      "edits": [
+        {
+          "path": "tools/crm.py",
+          "find": "return customer[\"address\"][\"city\"]",
+          "replacement": "    address = customer.get(\"address\") or {}\n    city = address.get(\"city\")\n    return city or \"\""
+        }
+      ]
+    },
+    "confidence": "high",
+    "confidence_reason": "The traceback and the source line agree.",
+    "open_questions": []
+  }
+}

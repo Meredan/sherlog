@@ -1,0 +1,50 @@
+{
+  "rounds": [
+    {"tool_calls": [{"name": "search_logs", "arguments": {"pattern": "ValueError"}}]},
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "agents/research.py"}}]},
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "config/agents.toml"}}]}
+  ],
+  "report": {
+    "summary": "Deep research fails because temperature uses a decimal comma.",
+    "no_failure_found": false,
+    "symptom": "POST /research with mode deep answers with HTTP 500 and a ValueError.",
+    "root_cause": {
+      "description": "temperature is set to 0,7, which float() cannot parse.",
+      "category": "config",
+      "file": "config/agents.toml",
+      "find": "temperature = \"0,7\""
+    },
+    "evidence": [
+      {
+        "kind": "log",
+        "find_in_log": "ValueError: could not convert string to float: '0,7'",
+        "why": "The exception names the value that failed to parse."
+      },
+      {
+        "kind": "source",
+        "file": "agents/research.py",
+        "find": "temperature = float(settings[\"temperature\"])",
+        "why": "Deep mode parses the setting with float()."
+      },
+      {
+        "kind": "source",
+        "file": "config/agents.toml",
+        "find": "temperature = \"0,7\"",
+        "why": "The configured value uses a comma."
+      }
+    ],
+    "fix": {
+      "explanation": "Write temperature with a decimal point.",
+      "edits": [
+        {
+          "path": "config/agents.toml",
+          "find": "temperature = \"0,7\"",
+          "replacement": "temperature = \"0.7\""
+        }
+      ]
+    },
+    "confidence": "high",
+    "confidence_reason": "The configuration value explains the exception.",
+    "open_questions": []
+  }
+}

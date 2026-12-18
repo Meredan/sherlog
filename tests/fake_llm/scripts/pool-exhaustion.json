@@ -1,0 +1,50 @@
+{
+  "rounds": [
+    {"tool_calls": [{"name": "log_overview", "arguments": {"file": "{log_file}"}}]},
+    {"tool_calls": [{"name": "search_logs", "arguments": {"pattern": "leak"}}]},
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "agents/scraper.py"}}]},
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "tools/inventory.py"}}]}
+  ],
+  "report": {
+    "summary": "A connection leak in the scraper exhausts the pool, so the inventory lookup times out.",
+    "no_failure_found": false,
+    "symptom": "GET /inventory/A-100 fails because the connection pool is exhausted.",
+    "root_cause": {
+      "description": "save_results takes a connection and never returns it (connection leak).",
+      "category": "code",
+      "file": "agents/scraper.py",
+      "find": "conn = pool.acquire()"
+    },
+    "evidence": [
+      {
+        "kind": "log",
+        "find_in_log": "Connection leak detection triggered",
+        "why": "The pool reports a leaked connection before the failure."
+      },
+      {
+        "kind": "log",
+        "find_in_log": "fleet.db.PoolTimeoutError: connection pool exhausted",
+        "why": "Later the pool is exhausted during the inventory lookup."
+      },
+      {
+        "kind": "source",
+        "file": "agents/scraper.py",
+        "find": "conn = pool.acquire()",
+        "why": "The connection is never returned."
+      }
+    ],
+    "fix": {
+      "explanation": "Return the connection with the pool's context manager.",
+      "edits": [
+        {
+          "path": "agents/scraper.py",
+          "find": "conn = pool.acquire()",
+          "replacement": "    with pool.connection() as conn:"
+        }
+      ]
+    },
+    "confidence": "high",
+    "confidence_reason": "The leak warning names the scraper method that holds the connection.",
+    "open_questions": []
+  }
+}

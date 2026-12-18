@@ -1,0 +1,6 @@
+{
+  "rounds": [
+    {"content": "The pool is exhausted because report connections are never closed."}
+  ],
+  "repeat_last": true
+}

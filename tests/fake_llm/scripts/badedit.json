@@ -1,0 +1,38 @@
+{
+  "rounds": [
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "tools/crm.py"}}]}
+  ],
+  "report": {
+    "summary": "The fix text does not match the file.",
+    "no_failure_found": false,
+    "symptom": "POST /tickets answers with HTTP 500.",
+    "root_cause": {
+      "description": "The address is not checked.",
+      "category": "code",
+      "file": "tools/crm.py",
+      "find": "return customer[\"address\"][\"city\"]"
+    },
+    "evidence": [
+      {
+        "kind": "source",
+        "file": "tools/crm.py",
+        "find": "return customer[\"address\"][\"city\"]",
+        "why": "The failing line."
+      }
+    ],
+    "fix": {
+      "explanation": "Check the address.",
+      "edits": [
+        {
+          "path": "tools/crm.py",
+          "find": "return customer[\"address\"][\"city\"]",
+          "original": "return customer.getName();",
+          "replacement": "return \"\""
+        }
+      ]
+    },
+    "confidence": "medium",
+    "confidence_reason": "The source line was read, but the replacement text does not match it.",
+    "open_questions": []
+  }
+}

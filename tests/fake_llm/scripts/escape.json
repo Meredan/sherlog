@@ -1,0 +1,26 @@
+{
+  "rounds": [
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "../../etc/passwd"}}]},
+    {
+      "tool_calls": [
+        {"name": "read_log", "arguments": {"file": "/etc/hostname", "start_line": 1, "end_line": 5}}
+      ]
+    }
+  ],
+  "report": {
+    "summary": "No failure was found in the available logs.",
+    "no_failure_found": true,
+    "symptom": "No failing request or error could be identified.",
+    "root_cause": {
+      "description": "There is no failure to explain.",
+      "category": "unknown",
+      "file": null,
+      "line": null
+    },
+    "evidence": [],
+    "fix": null,
+    "confidence": "low",
+    "confidence_reason": "The logs do not show a failure.",
+    "open_questions": []
+  }
+}

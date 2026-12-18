@@ -1,0 +1,8 @@
+{
+  "rounds": [
+    {
+      "content": "The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. The scraper keeps one database connection open and never returns it. Stop."
+    }
+  ],
+  "repeat_last": true
+}

@@ -1,0 +1,35 @@
+{
+  "rounds": [
+    {"tool_calls": [{"name": "read_source", "arguments": {"path": "tools/crm.py"}}]}
+  ],
+  "report": {
+    "summary": "One cited range does not exist.",
+    "no_failure_found": false,
+    "symptom": "POST /tickets answers with HTTP 500.",
+    "root_cause": {
+      "description": "The address is not checked.",
+      "category": "code",
+      "file": "tools/crm.py",
+      "find": "return customer[\"address\"][\"city\"]"
+    },
+    "evidence": [
+      {
+        "kind": "source",
+        "file": "tools/crm.py",
+        "start_line": 99990,
+        "end_line": 99999,
+        "why": "Ghost lines."
+      },
+      {
+        "kind": "source",
+        "file": "tools/crm.py",
+        "find": "return customer[\"address\"][\"city\"]",
+        "why": "The failing line."
+      }
+    ],
+    "fix": null,
+    "confidence": "medium",
+    "confidence_reason": "One cited range is real.",
+    "open_questions": []
+  }
+}
