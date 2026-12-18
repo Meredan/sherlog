@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+
 from sherlog.config import Settings, get_settings
 
 pytestmark = [pytest.mark.p1]
@@ -15,6 +16,11 @@ DEFAULTS = {
     "llm_api_key": "",
     "llm_model": "",
     "llm_timeout_s": 60,
+    "llm_backend": "openai",
+    "grok_bin": "grok",
+    "grok_home": "",
+    "grok_model": "",
+    "grok_extra_args": "--sandbox strict",
     "max_steps": 15,
     "run_timeout_s": 120,
     "force_finish_extra_s": 15,

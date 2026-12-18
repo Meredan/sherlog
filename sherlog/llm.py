@@ -17,7 +17,14 @@ def make_client(settings: Settings) -> AsyncOpenAI:
 
 
 async def check(settings: Settings) -> dict:
-    """``configured``, ``model``, ``reachable``, ``model_known``. No network call without a key and a model."""
+    """``configured``, ``model``, ``reachable``, ``model_known``. No network call without a key and a model.
+
+    ``grok_cli`` asks the CLI instead. A failed check does not raise and does not block analyze.
+    """
+    if settings.llm_backend == "grok_cli":
+        from sherlog.agent.grok_backend import check_grok
+
+        return await check_grok(settings)
     result = {
         "configured": settings.llm_configured,
         "model": settings.llm_model,

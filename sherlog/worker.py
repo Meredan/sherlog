@@ -76,6 +76,14 @@ class Worker:
         self._publish_updated(incident)
 
     async def _analyse(self, incident: Incident) -> Report:
+        if self._settings.llm_backend == "grok_cli":
+            from sherlog.agent.grok_backend import run_grok_analysis
+
+            return await run_grok_analysis(
+                incident,
+                settings=self._settings,
+                on_step=lambda step: self._on_step(incident, step),
+            )
         return await run_analysis(
             incident,
             settings=self._settings,

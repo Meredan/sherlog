@@ -28,6 +28,10 @@ def _print_step(step: Step) -> None:
 
 
 async def _investigate(settings: Settings, incident: Incident) -> Report:
+    if settings.llm_backend == "grok_cli":
+        from sherlog.agent.grok_backend import run_grok_analysis
+
+        return await run_grok_analysis(incident, settings=settings, on_step=_print_step)
     from sherlog.agent.loop import run_analysis
 
     async with make_client(settings) as client:

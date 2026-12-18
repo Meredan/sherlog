@@ -169,6 +169,13 @@ def default_analyze(settings: Settings) -> Analyze:
         print(f"analyzing {scenario.id} ...", file=sys.stderr, flush=True)
         incident = _incident_from_sample(scenario, settings)
         seen: set[int] = set()
+        if settings.llm_backend == "grok_cli":
+            from sherlog.agent.grok_backend import run_grok_analysis
+
+            report = await run_grok_analysis(
+                incident, settings=settings, on_step=lambda step: seen.add(step.index)
+            )
+            return report, len(seen)
         client = make_client(settings)
         try:
             report = await run_analysis(

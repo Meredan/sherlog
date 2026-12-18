@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = ""
     llm_timeout_s: float = 60
+    # openai keeps every gate on the fake LLM. grok_cli is the subscription CLI.
+    llm_backend: str = "openai"
+    grok_bin: str = "grok"
+    grok_home: str = ""
+    grok_model: str = ""
+    grok_extra_args: str = "--sandbox strict"
     max_steps: int = 15
     run_timeout_s: float = 120
     force_finish_extra_s: float = 15
@@ -78,6 +84,8 @@ class Settings(BaseSettings):
 
     @property
     def llm_configured(self) -> bool:
+        if self.llm_backend == "grok_cli":
+            return bool(self.grok_bin)
         return bool(self.llm_api_key and self.llm_model)
 
 
