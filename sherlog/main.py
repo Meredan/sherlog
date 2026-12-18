@@ -17,7 +17,7 @@ from starlette.responses import JSONResponse
 from sherlog import llm
 from sherlog.config import Settings, get_settings
 from sherlog.events import EventBus
-from sherlog.routes import meta, stream
+from sherlog.routes import incidents, meta, stream
 from sherlog.scenarios import load_scenarios
 from sherlog.store import Store
 from sherlog.worker import Worker
@@ -118,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.get_status = get_status
     app.add_middleware(TunnelBlock)
     app.include_router(meta.router)
+    app.include_router(incidents.router)
     app.include_router(stream.router)
     # After the API routes, or the static mount would swallow /api.
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
