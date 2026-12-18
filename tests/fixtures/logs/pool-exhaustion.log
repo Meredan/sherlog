@@ -1,0 +1,32 @@
+2026-12-18 14:02:11,100 INFO  [support-agent] ticket=T-1042 step=3 tool=lookup_inventory sku=A-100 stock=12
+2026-12-18 14:02:13,200 WARN  [fleet.db] Connection leak detection triggered for conn-1 held by scraper-agent for 2.0s
+Stack (most recent call last):
+  File "/app/fleet/app.py", line 91, in post_scrape
+    return {"saved": save_results(body.pages)}
+  File "/app/fleet/agents/scraper.py", line 13, in save_results
+    conn = pool.acquire()
+  File "/app/fleet/db.py", line 104, in acquire
+    stack = "".join(traceback.format_stack(limit=8))
+2026-12-18 14:02:13,300 WARN  [fleet.db] Connection leak detection triggered for conn-2 held by scraper-agent for 2.0s
+Stack (most recent call last):
+  File "/app/fleet/agents/scraper.py", line 13, in save_results
+    conn = pool.acquire()
+  File "/app/fleet/db.py", line 104, in acquire
+    stack = "".join(traceback.format_stack(limit=8))
+2026-12-18 14:02:13,400 WARN  [fleet.db] Connection leak detection triggered for conn-3 held by scraper-agent for 2.0s
+Stack (most recent call last):
+  File "/app/fleet/agents/scraper.py", line 13, in save_results
+    conn = pool.acquire()
+  File "/app/fleet/db.py", line 104, in acquire
+    stack = "".join(traceback.format_stack(limit=8))
+2026-12-18 14:02:16,500 ERROR [support-agent] Inventory lookup failed
+Traceback (most recent call last):
+  File "/app/fleet/agents/support.py", line 37, in lookup_inventory
+    found = stock_for(sku)
+  File "/app/fleet/tools/inventory.py", line 8, in stock_for
+    with pool.connection() as conn:
+  File "/app/fleet/db.py", line 141, in connection
+    conn = self.acquire()
+  File "/app/fleet/db.py", line 111, in acquire
+    raise PoolTimeoutError("connection pool exhausted (3/3 in use, waited 2.0s)")
+fleet.db.PoolTimeoutError: connection pool exhausted (3/3 in use, waited 2.0s)

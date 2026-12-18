@@ -1,0 +1,4 @@
+2026-12-18 14:02:11,000 INFO Job started
+2026-12-18 14:02:11,123 WARN Disk almost full
+2026-12-18 14:02:12,000 ERROR Export failed for batch 17
+2026-12-18 14:02:13,000 DEBUG cleanup done

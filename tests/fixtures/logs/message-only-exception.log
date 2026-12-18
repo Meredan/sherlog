@@ -1,0 +1,1 @@
+2026-11-15T10:00:00.000+01:00 ERROR 1 --- [shopflow] [main] o.a.c.c.C.[.[.[/].[dispatcherServlet] : Servlet.service() for servlet [dispatcherServlet] threw exception [java.lang.IllegalArgumentException: bad sku] with root cause

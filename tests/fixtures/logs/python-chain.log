@@ -1,0 +1,14 @@
+2026-12-18 14:02:11,123 ERROR [research-agent] Research task failed
+Traceback (most recent call last):
+  File "/opt/app/fleet/agents/research.py", line 12, in run
+    temperature = float(settings["temperature"])
+ValueError: could not convert string to float: '0,7'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/app/fleet/agents/research.py", line 20, in handle
+    run()
+  File "/opt/app/fleet/db.py", line 4, in wrapper
+    raise RuntimeError("wrapped") from exc
+RuntimeError: wrapped
