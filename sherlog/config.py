@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     mazed_call_headers: dict[str, str] = Field(default_factory=dict)
     mazed_call_cooldown_s: float = 60
     voice_token: str = ""
+    mazed_api_key: str = ""
+    mazed_api_url: str = "https://percept.mazed.ai"
+    livekit_url: str = ""
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
+    sherlog_url: str = "http://127.0.0.1:8000"
 
     @field_validator("source_dir", mode="before")
     @classmethod

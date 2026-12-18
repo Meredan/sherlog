@@ -2,7 +2,18 @@
 name = "sherlog"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["fastapi", "uvicorn[standard]", "openai", "pydantic>=2", "pydantic-settings", "httpx", "python-multipart"]
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "openai",
+    "pydantic>=2",
+    "pydantic-settings",
+    "httpx",
+    "python-multipart",
+    "livekit-agents>=1.8",
+    "livekit-api>=2.0.1",
+    "livekit-plugins-mazed",
+]
 
 [dependency-groups]
 dev = ["pytest", "pytest-asyncio", "pytest-playwright", "respx", "ruff"]
@@ -27,3 +38,6 @@ extend-exclude = ["demo-service", "specs"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.uv.sources]
+livekit-plugins-mazed = { url = "https://percept.mazed.ai/downloads/livekit_plugins_mazed-0.1.0-py3-none-any.whl" }

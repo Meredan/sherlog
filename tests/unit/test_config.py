@@ -43,6 +43,12 @@ DEFAULTS = {
     "mazed_call_headers": {},
     "mazed_call_cooldown_s": 60,
     "voice_token": "",
+    "mazed_api_key": "",
+    "mazed_api_url": "https://percept.mazed.ai",
+    "livekit_url": "",
+    "livekit_api_key": "",
+    "livekit_api_secret": "",
+    "sherlog_url": "http://127.0.0.1:8000",
 }
 
 

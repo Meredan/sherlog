@@ -6,6 +6,7 @@ When ``WATCH_FILE`` is set it also tails that file.
 
 import asyncio
 import contextlib
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import unquote
@@ -17,11 +18,13 @@ from starlette.responses import JSONResponse
 from sherlog import llm
 from sherlog.config import Settings, get_settings
 from sherlog.events import EventBus
-from sherlog.routes import demo, incidents, meta, stream
+from sherlog.routes import demo, incidents, meta, stream, voice
 from sherlog.scenarios import load_scenarios
 from sherlog.store import Store
 from sherlog.watcher import Watcher
 from sherlog.worker import Worker
+
+logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
 LLM_CHECK_INTERVAL_S = 60.0
@@ -42,8 +45,10 @@ class TunnelBlock:
             tunneled = bool(names & TUNNEL_HEADERS) or any(name.startswith("ngrok-") for name in names)
             # scope["path"] is already decoded; unquote also covers a raw ASGI test that passes "%2e%2e".
             path = unquote(scope.get("path") or "")
-            voice = path.startswith("/api/voice/") and ".." not in path.split("/")
-            if tunneled and not voice:
+            # /api/voice/token mints a LiveKit join token. It stays on this machine.
+            voice_path = path.startswith("/api/voice/") and ".." not in path.split("/")
+            join_token = path.rstrip("/") == "/api/voice/token"
+            if tunneled and not (voice_path and not join_token):
                 response = JSONResponse(
                     {"detail": "only the voice API is available through the tunnel"},
                     status_code=403,
@@ -77,6 +82,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         await check_llm()
         await check_demo()
+        if resolved.mazed_enabled and not resolved.voice_token:
+            logger.warning("MAZED_ENABLED is set but VOICE_TOKEN is empty; voice requests will be rejected")
         # Plain tasks, not a TaskGroup: tests enter and leave the lifespan on different tasks.
         async with llm.make_client(resolved) as client:
             app.state.worker = Worker(resolved, app.state.store, app.state.bus, client)
@@ -136,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(incidents.router)
     app.include_router(demo.router)
     app.include_router(stream.router)
+    app.include_router(voice.router)
     # After the API routes, or the static mount would swallow /api.
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
     return app
