@@ -50,6 +50,50 @@ Config, not code, in `config/agents.toml`. Deep research reads `temperature = "0
 
 The scraper leaks DB connections. `save_results` in `agents/scraper.py` takes a connection with `pool.acquire()` and never returns it. After three scrapes the pool is empty. The innocent support agent then fails an inventory lookup. Sherlog blames `agents/scraper.py`.
 
+## Architecture
+
+Everything runs on one EC2 server. The engineer opens the page through an SSH tunnel on `localhost`, and the voice call runs in a LiveKit room.
+
+```mermaid
+flowchart LR
+    subgraph EC2["EC2 server"]
+        subgraph FLEET["Agent fleet (python -m fleet, :8081)"]
+            R[research-agent]
+            S[scraper-agent]
+            U[support-agent]
+            DB[(shared DB pool)]
+            R --- DB
+            S --- DB
+            U --- DB
+        end
+        LOG[["logs/fleet.log"]]
+        subgraph SH["Sherlog (FastAPI, :8000)"]
+            W[Watcher] --> Q[Queue, one run at a time]
+            Q --> INV[Investigator<br/>Grok CLI, read-only sandbox]
+            INV --> REP[Report + diff<br/>never applied]
+            REP --> SSE[SSE stream]
+            REP --> VAPI["/api/voice/*"]
+        end
+        VA[Voice agent<br/>LiveKit Agents + Mazed Percept-1]
+        FLEET --> LOG --> W
+        VA -- tools --> VAPI
+    end
+    UI[Web UI<br/>Break it, incidents, call banner]
+    LK[(LiveKit Cloud room)]
+    ENG((On-call engineer))
+    SSE --> UI
+    UI -- Break it --> FLEET
+    ENG -- SSH tunnel, localhost --> UI
+    UI -- Accept call --> LK
+    VA <--> LK
+    ENG <-- voice and screen share --> LK
+```
+
+1. A Break it button, or a real failure, writes an error into `fleet.log`.
+2. The watcher opens an incident, and the investigator reads the redacted log and the fleet source with read-only tools.
+3. The report with the cause and a proposed diff streams into the page.
+4. The page shows "Incoming call from Sherlog". On Accept, the engineer joins a LiveKit room where the Percept-1 voice agent briefs them, answers questions, and can reset the fleet, re-run the analysis, or send the patch.
+
 ## How it works
 
 Sherlog is one FastAPI process. It watches one log, opens an incident when a new error arrives, and asks an investigator to read the log and the fleet source. Each step is streamed to a three-column page. The report includes a diff. Sherlog never applies that diff.
