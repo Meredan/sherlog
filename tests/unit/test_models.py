@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
+
 from sherlog.models import Incident, IncidentSummary, Report, ReportIn, Step, new_incident_id
 
 pytestmark = [pytest.mark.p1]

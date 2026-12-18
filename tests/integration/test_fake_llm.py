@@ -5,8 +5,8 @@ import json
 import httpx
 import pytest
 from openai import AsyncOpenAI
-from sherlog.models import ReportIn
 
+from sherlog.models import ReportIn
 from tests.fake_llm.server import ScriptError, create_fake_app, resolve_report
 
 pytestmark = [pytest.mark.p1]

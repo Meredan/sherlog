@@ -2,9 +2,9 @@
 
 import httpx
 import pytest
+
 from sherlog.config import get_settings
 from sherlog.main import create_app
-
 from tests.conftest import free_port
 
 pytestmark = [pytest.mark.p1]

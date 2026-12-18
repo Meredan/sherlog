@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+
 from sherlog.config import Settings
 
 pytestmark = [pytest.mark.p1]
