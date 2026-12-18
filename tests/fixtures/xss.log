@@ -1,0 +1,8 @@
+2026-12-18 13:41:17,276 ERROR [support-agent] Ticket T-1002 failed <img src=x onerror="window.__xss=1">
+Traceback (most recent call last):
+  File "/app/fleet/agents/support.py", line 28, in open_ticket
+    city = shipping_city(customer)
+  File "/app/fleet/tools/crm.py", line 2, in shipping_city
+    return customer["address"]["city"]
+TypeError: <img src=x onerror="window.__xss=1">
+TypeError: 'NoneType' object is not subscriptable <img src=x onerror="window.__xss=1">
