@@ -11,7 +11,7 @@ Sherlog and the agent fleet run on the server. The page is not public: you open 
 **1. Open the tunnel.** On your laptop:
 
 ```bash
-ssh -i ~/.ssh/sherlog-agent-fleet-teammate -L 8000:localhost:8000 ec2-user@56.228.28.120
+ssh -i ~/.ssh/sherlog-agent-fleet-teammate -L 8000:localhost:8000 ec2-user@13.60.174.201
 ```
 
 Keep this terminal open. It is the tunnel and your shell on the server.
