@@ -42,6 +42,12 @@ let pendingSteps = [];
 let userPickedAt = 0;
 let replayUntil = 0;
 let asking = false;
+let incomingCall = null;
+let callRoom = null;
+let highlightedPatchId = null;
+
+// Loaded only after a join token. A 404, or any error after that, falls back to speechSynthesis.
+const LIVEKIT_ESM = "https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.mjs";
 
 const $ = (id) => document.getElementById(id);
 
@@ -384,6 +390,19 @@ function copyButton(diff) {
   });
 }
 
+function patchLink(incident) {
+  const highlighted = highlightedPatchId === incident.id;
+  return el("a", {
+    class: highlighted ? "btn highlighted" : "btn",
+    testid: "download-patch",
+    data: { key: "download", ...(highlighted ? { highlighted: "true" } : {}) },
+    href: `/api/incidents/${encodeURIComponent(incident.id)}/patch`,
+    download: `sherlog-${incident.id}.patch`,
+    text: "Download .patch",
+    ...(highlighted ? { "aria-label": "Download .patch, highlighted by Sherlog" } : {}),
+  });
+}
+
 function fixSection(incident) {
   const fix = incident.report.fix;
   const notes = (fix?.notes ?? []).map((note) => el("p", { class: "fix-note", text: note }));
@@ -397,14 +416,7 @@ function fixSection(incident) {
       el("h3", { class: "section-title", text: "Proposed fix" }),
       el("div", { class: "fix-actions" }, [
         copyButton(fix.diff),
-        el("a", {
-          class: "btn",
-          testid: "download-patch",
-          data: { key: "download" },
-          href: `/api/incidents/${encodeURIComponent(incident.id)}/patch`,
-          download: `sherlog-${incident.id}.patch`,
-          text: "Download .patch",
-        }),
+        patchLink(incident),
       ]),
     ]),
     explanation,
@@ -584,6 +596,9 @@ async function loadDetail() {
   const summary = state.incidents.get(id);
   if (summary) summary.status = incident.status;
   render();
+  if (highlightedPatchId === incident.id) {
+    document.querySelector('[data-testid="download-patch"]')?.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function selectIncident(id, { user = true } = {}) {
@@ -640,6 +655,147 @@ function onFinished({ incident_id: id }) {
   if (id === state.selectedId) loadDetail();
 }
 
+function readSummary(payload) {
+  const text = typeof payload?.spoken_summary === "string" ? payload.spoken_summary.trim() : "";
+  if (!text || !window.speechSynthesis) return;
+  try {
+    const Utterance = window.SpeechSynthesisUtterance;
+    const utterance = Utterance ? new Utterance(text) : { text };
+    window.speechSynthesis.speak(utterance);
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+function stopSpeaking() {
+  try {
+    window.speechSynthesis?.cancel?.();
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+function playAgentAudio(track) {
+  const element = track.attach();
+  element.autoplay = true;
+  element.dataset.testid = "agent-audio";
+  $("call-audio").append(element);
+  const playing = element.play?.();
+  if (playing && typeof playing.catch === "function") playing.catch((error) => console.warn(error));
+}
+
+async function leaveRoom() {
+  const room = callRoom;
+  callRoom = null;
+  $("call-live").hidden = true;
+  const audio = $("call-audio");
+  for (const element of [...audio.children]) element.remove();
+  if (!room) return;
+  try {
+    await room.disconnect();
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+async function joinCall(info) {
+  if (!info?.token || !info?.url) throw new Error("LiveKit token is incomplete");
+  await leaveRoom();
+  let room = null;
+  try {
+    const livekit = await import(LIVEKIT_ESM);
+    const Room = livekit.Room;
+    const RoomEvent = livekit.RoomEvent;
+    const Track = livekit.Track;
+    if (!Room || !RoomEvent || !Track) throw new Error("livekit-client did not load");
+    room = new Room();
+    room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+      if (track.kind !== Track.Kind.Audio || participant?.isLocal) return;
+      playAgentAudio(track);
+    });
+    room.on(RoomEvent.TrackUnsubscribed, (track) => {
+      for (const element of track.detach()) element.remove();
+    });
+    await room.connect(info.url, info.token);
+    await room.localParticipant.setMicrophoneEnabled(true);
+    callRoom = room;
+    $("call-live").hidden = false;
+  } catch (error) {
+    callRoom = null;
+    $("call-live").hidden = true;
+    try {
+      await room?.disconnect();
+    } catch (disconnectError) {
+      console.warn(disconnectError);
+    }
+    throw error;
+  }
+}
+
+async function acceptCall() {
+  const payload = incomingCall;
+  incomingCall = null;
+  $("call-banner").hidden = true;
+  const incidentId = payload?.incident_id;
+  if (!incidentId) {
+    readSummary(payload);
+    return;
+  }
+  try {
+    const info = await get(`/api/voice/token?incident_id=${encodeURIComponent(incidentId)}`);
+    await joinCall(info);
+  } catch (error) {
+    console.warn(error?.detail ?? error);
+    await leaveRoom();
+    readSummary(payload);
+  }
+}
+
+function declineCall() {
+  incomingCall = null;
+  $("call-banner").hidden = true;
+  stopSpeaking();
+}
+
+async function shareScreen() {
+  if (!callRoom) return;
+  try {
+    await callRoom.localParticipant.setScreenShareEnabled(true);
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+function onIncomingCall(payload) {
+  incomingCall = payload;
+  $("call-banner").hidden = false;
+}
+
+function onVoicePatch(payload) {
+  const id = payload?.incident_id;
+  if (!id) return;
+  highlightedPatchId = id;
+  if (state.selectedId !== id || !state.detail?.report) {
+    selectIncident(id, { user: false });
+    return;
+  }
+  renderReport();
+}
+
+function setUpCall() {
+  $("call-accept").addEventListener("click", () => {
+    acceptCall().catch((error) => console.warn(error));
+  });
+  $("call-decline").addEventListener("click", declineCall);
+  $("share-screen").addEventListener("click", () => {
+    shareScreen().catch((error) => console.warn(error));
+  });
+  $("hang-up").addEventListener("click", () => {
+    stopSpeaking();
+    leaveRoom().catch((error) => console.warn(error));
+  });
+}
+
 function connect() {
   const source = new EventSource("/api/stream");
   const listen = (name, handler) => source.addEventListener(name, (event) => handler(JSON.parse(event.data)));
@@ -648,6 +804,8 @@ function connect() {
   listen("analysis.step", onStep);
   listen("analysis.completed", onFinished);
   listen("analysis.failed", onFinished);
+  listen("call.incoming", onIncomingCall);
+  listen("voice.patch", onVoicePatch);
   listen("status", (status) => {
     state.status = status;
     renderStatus();
@@ -746,6 +904,7 @@ async function loadConfig() {
 }
 
 setUpDialog();
+setUpCall();
 render();
 connect();
 loadConfig().catch((error) => console.warn(error.detail));

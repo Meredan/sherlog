@@ -33,6 +33,21 @@
     </header>
 
     <div class="banner" id="banner" data-testid="banner" role="status" hidden></div>
+    <div class="banner call-banner" id="call-banner" data-testid="call-banner" role="status" hidden>
+      <p>Incoming call from Sherlog</p>
+      <div class="call-actions">
+        <button type="button" class="btn primary" id="call-accept" data-testid="call-accept">Accept</button>
+        <button type="button" class="btn" id="call-decline" data-testid="call-decline">Decline</button>
+      </div>
+    </div>
+    <div class="banner call-banner" id="call-live" data-testid="call-live" hidden>
+      <p>On a call with Sherlog</p>
+      <div class="call-actions">
+        <button type="button" class="btn" id="share-screen" data-testid="share-screen">Share screen</button>
+        <button type="button" class="btn" id="hang-up" data-testid="hang-up">Hang up</button>
+      </div>
+    </div>
+    <div id="call-audio" class="call-audio"></div>
 
     <main class="columns">
       <section class="column" data-testid="col-incidents" aria-labelledby="h-incidents">

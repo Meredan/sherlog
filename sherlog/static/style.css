@@ -194,6 +194,13 @@ textarea {
   opacity: 0.6;
 }
 
+.btn.highlighted {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
 .btn.break {
   border-color: var(--err);
 }
@@ -209,6 +216,32 @@ textarea {
   background: var(--surface);
   color: var(--warn);
   font-size: 13px;
+}
+
+.call-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px var(--gap);
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.call-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.call-audio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
 }
 
 .columns {
