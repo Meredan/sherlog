@@ -124,7 +124,7 @@ class Incident(BaseModel):
     excerpt_end_line: int
     first_seen: datetime
     last_seen: datetime
-    occurrences: int = Field(ge=1)
+    occurrences: int = Field(default=1, ge=1)
     steps: list[Step] = Field(default_factory=list)
     report: Report | None = None
     conversation: list[Turn] = Field(default_factory=list)
