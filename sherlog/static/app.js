@@ -41,6 +41,7 @@ let detailRequest = 0;
 let pendingSteps = [];
 let userPickedAt = 0;
 let replayUntil = 0;
+let asking = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -493,6 +494,45 @@ function renderReport() {
   }
   fill($("report-view"), view);
   renderConversation();
+  syncAsk();
+}
+
+function syncAsk() {
+  const form = $("ask-form");
+  form.hidden = !state.detail?.report;
+  $("ask-input").disabled = asking;
+  form.querySelector("[data-testid='ask-send']").disabled = asking;
+}
+
+function rememberTurn(incidentId, turn) {
+  if (!turn || state.detail?.id !== incidentId) return;
+  const turns = state.detail.conversation ?? [];
+  const known = turns.some((item) => item.at === turn.at && item.question === turn.question);
+  if (!known) state.detail.conversation = [...turns, turn];
+  renderConversation();
+}
+
+async function submitAsk(event) {
+  event.preventDefault();
+  const incident = state.detail;
+  if (!incident?.report || asking) return;
+  const input = $("ask-input");
+  const question = input.value.trim();
+  if (!question) return;
+  const incidentId = incident.id;
+  asking = true;
+  input.value = "";
+  syncAsk();
+  try {
+    const body = await post(`/api/incidents/${encodeURIComponent(incidentId)}/ask`, { question });
+    rememberTurn(incidentId, body?.turn);
+  } catch (error) {
+    console.warn(error.detail ?? error);
+    if (state.detail?.id === incidentId && !input.value) input.value = question;
+  } finally {
+    asking = false;
+    syncAsk();
+  }
 }
 
 function renderConversation() {
@@ -552,6 +592,7 @@ function selectIncident(id, { user = true } = {}) {
     state.selectedId = id;
     state.detail = null;
     ui.copiedUntil = 0;
+    $("ask-input").value = "";
     render();
   }
   return loadDetail();
@@ -689,6 +730,7 @@ function setUpDialog() {
     tab.addEventListener("click", () => showTab(tab.dataset.tab));
   }
   $("new-form").addEventListener("submit", submitDialog);
+  $("ask-form").addEventListener("submit", submitAsk);
   $("reset").addEventListener("click", () => {
     resetFleet();
   });
