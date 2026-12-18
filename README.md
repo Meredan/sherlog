@@ -1,5 +1,162 @@
 # Sherlog
 
-The on-call engineer for your AI agents.
+Sherlog is the on-call engineer for your AI agents. When one breaks, it investigates and calls you.
 
-Start the server with `uv run python -m sherlog serve` and open http://127.0.0.1:8000.
+<!-- TODO: add docs/screenshot.png from an end-to-end run. -->
+
+## Setup
+
+Python 3.12 and [uv](https://docs.astral.sh/uv/) are required. From this directory, copy the example environment and install the project:
+
+```bash
+cp .env.example .env
+uv sync
+```
+
+The default backend is OpenAI-compatible. The test suite points it at the fake LLM, so `LLM_API_KEY` can stay empty while you try the page. A live investigation uses a Grok subscription. See [Swap the LLM](#swap-the-llm).
+
+## Run
+
+Start the agent fleet and Sherlog from this directory, each in its own terminal. The fleet listens on `127.0.0.1:8081`. Sherlog listens on `127.0.0.1:8000`.
+
+```bash
+python -m fleet
+python -m sherlog serve
+```
+
+With uv, those commands are `uv run python -m fleet` and `uv run python -m sherlog serve`. Open <http://127.0.0.1:8000>.
+
+Sherlog watches `logs/fleet.log`. The pills in the header show the LLM, the watch, and the fleet. Press a Break it button to open an incident. When the fleet is down, the same button replays the saved sample.
+
+To investigate one log without the page:
+
+```bash
+uv run python -m sherlog analyze samples/logs/missing-address.log
+```
+
+## Demo
+
+The page has three Break it buttons. Each one is a different failure in the fleet.
+
+### Missing address
+
+A code bug in `tools/crm.py`. Customer 3 has no address. `shipping_city` reads `customer["address"]["city"]`, the support agent raises `TypeError: 'NoneType' object is not subscriptable`, and the log says the ticket failed. Sherlog names `tools/crm.py` and proposes a guard for the missing address.
+
+### Bad config
+
+Config, not code, in `config/agents.toml`. Deep research reads `temperature = "0,7"` and `float()` raises `ValueError`. Sherlog names `config/agents.toml`, classifies the cause as config, and proposes `0.7`.
+
+### Pool exhaustion
+
+The scraper leaks DB connections. `save_results` in `agents/scraper.py` takes a connection with `pool.acquire()` and never returns it. After three scrapes the pool is empty. The innocent support agent then fails an inventory lookup. Sherlog blames `agents/scraper.py`.
+
+## How it works
+
+Sherlog is one FastAPI process. It watches one log, opens an incident when a new error arrives, and asks an investigator to read the log and the fleet source. Each step is streamed to a three-column page. The report includes a diff. Sherlog never applies that diff.
+
+The loop is five steps:
+
+1. A watcher, a pasted log, or a Break it button opens an incident.
+2. Sherlog prepares a workspace for that run: a redacted copy of the log, and a filtered copy of the fleet source.
+3. The investigator reads those files with read-only tools, at most `MAX_STEPS` calls, and stops within `RUN_TIMEOUT_S`.
+4. Sherlog re-reads every cited line from the real files, checks the proposed edits, and builds the diff on the server.
+5. The report appears in the third column. Sherlog can then call the on-call engineer.
+
+The read-only safety model:
+
+- Logs in the workspace are redacted before the model sees them.
+- The fleet source copy omits excluded directories (`tests/`, caches, `.git`) and every Markdown file, including the fleet README that describes the bugs.
+- The Grok CLI runs with `--sandbox strict`. That is the sandbox profile that blocks reads outside `--cwd`.
+- The child environment is a whitelist: `PATH`, `LANG`, `LC_ALL`, `TERM`, `TZ`, and `HOME` set to `GROK_HOME`. Keys that sit in Sherlog's own environment stay there.
+- Sherlog never applies code changes. The diff is only a proposal.
+
+```text
+fleet log --> watcher --> incident --> investigator (read-only)
+                                              |
+                                              v
+                         page (live steps) <-- report + diff (not applied)
+```
+
+## How we built it with Grok Build
+
+Every line of product code was written by Grok Build (grok 1.0.112, model grok-4.7) running headless (`grok -p ... --always-approve`) on the EC2 server. We only planned the phases, wrote the prompts, ran the gates, and reviewed failures. No product code was written by hand.
+
+Three Grok subscriptions split the work. Account A was coder 1. Account C was coder 2 for the parallel phases (the fleet, test authoring, and the UI). Account B is Sherlog's own investigator at runtime.
+
+The build was phases P1–P8. Each phase had a spec (`spec.md`, `tasks.md`, and the contracts) and a gate script (ruff, pytest, and Playwright Firefox end-to-end tests). The next phase started only after a green gate. Parallel Grok sessions owned disjoint files.
+
+The sandbox check was verified before the backend was coded. Only `--sandbox strict` blocked reading outside `--cwd`.
+
+## Limits
+
+Redaction is best effort. It covers common passwords, tokens, bearer headers, `user:pass` URLs, AWS access-key ids, JWT-shaped strings, and keys shaped like `xai-` or `sk-`. A secret in an unusual spelling can still get through.
+
+Sherlog only reads. It does not write the fleet, execute the fleet, or apply a patch.
+
+One service: one watched log file, one source directory, and one analysis at a time.
+
+A log line starts a new event when it begins with a date and a time (`YYYY-MM-DD` followed by a clock time). Python logging lines (`ERROR [logger] message`) and Spring Boot lines (`pid --- [app] logger : message`) both match. A traceback stays attached to the event above it.
+
+## Swap the LLM
+
+Sherlog has two backends.
+
+`openai` is the OpenAI-compatible chat API. Tests use this backend with the fake LLM in `tests/fake_llm/`. Gates stay on that fake and do not need a real key.
+
+`grok_cli` is for live use. Sherlog runs the Grok CLI under a Grok subscription. `GROK_HOME` is that account's home directory. The call does not use `LLM_API_KEY`.
+
+xAI, through the compatible API:
+
+```bash
+LLM_BACKEND=openai
+LLM_BASE_URL=https://api.x.ai/v1
+LLM_API_KEY=
+LLM_MODEL=
+```
+
+Another compatible provider:
+
+```bash
+LLM_BACKEND=openai
+LLM_BASE_URL=https://api.example.com/v1
+LLM_API_KEY=
+LLM_MODEL=
+```
+
+Ollama on this machine:
+
+```bash
+LLM_BACKEND=openai
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_API_KEY=ollama
+LLM_MODEL=llama3.1
+```
+
+A Grok subscription:
+
+```bash
+LLM_BACKEND=grok_cli
+GROK_BIN=grok
+GROK_HOME=/home/you/grok-b
+GROK_MODEL=
+GROK_EXTRA_ARGS=--sandbox strict
+```
+
+An empty `GROK_MODEL` keeps the CLI's default model. Restart Sherlog after editing `.env`.
+
+## Tests
+
+From this directory:
+
+```bash
+uv run pytest
+uv run python scripts/eval.py
+```
+
+`uv run pytest` runs the automatic suite. End-to-end tests need Firefox:
+
+```bash
+uv run pytest --browser firefox tests/e2e
+```
+
+`scripts/eval.py` runs the three demo scenarios against the configured live backend. `uv run python scripts/eval.py --runs 5` repeats them and prints how many runs got all three right.
