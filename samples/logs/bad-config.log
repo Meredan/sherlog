@@ -1,0 +1,12 @@
+2026-12-18 13:41:22,169 ERROR [research-agent] Research task failed
+Traceback (most recent call last):
+  File "/app/fleet/agents/research.py", line 18, in answer
+    return {"answer": _compose(topic, mode)}
+                      ^^^^^^^^^^^^^^^^^^^^^
+  File "/app/fleet/agents/research.py", line 27, in _compose
+    temperature = float(settings["temperature"])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: could not convert string to float: '0,7'
+2026-12-18 13:41:23,931 INFO  [research-agent] step=2 tool=web_search args="pool sizing" tokens_in=812 tokens_out=96
+2026-12-18 13:41:23,932 INFO  [support-agent] ticket=T-1042 step=3 tool=lookup_inventory sku=A-100 stock=12
+2026-12-18 13:41:23,935 INFO  [scraper-agent] step=1 tool=fetch_page url=https://example.com/p/3 status=200

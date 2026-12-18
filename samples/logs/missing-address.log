@@ -1,0 +1,12 @@
+2026-12-18 13:41:17,276 ERROR [support-agent] Ticket T-1002 failed
+Traceback (most recent call last):
+  File "/app/fleet/agents/support.py", line 28, in open_ticket
+    city = shipping_city(customer)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/fleet/tools/crm.py", line 2, in shipping_city
+    return customer["address"]["city"]
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+2026-12-18 13:41:19,051 INFO  [research-agent] step=2 tool=web_search args="pool sizing" tokens_in=812 tokens_out=96
+2026-12-18 13:41:19,053 INFO  [support-agent] ticket=T-1042 step=3 tool=lookup_inventory sku=A-100 stock=12
+2026-12-18 13:41:19,055 INFO  [scraper-agent] step=1 tool=fetch_page url=https://example.com/p/3 status=200

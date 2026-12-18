@@ -1,0 +1,13 @@
+2026-12-18 08:14:57,001 INFO  [billing] Starting nightly invoice export
+2026-12-18 08:14:58,102 INFO  [billing] Loaded 128 invoices for export
+2026-12-18 08:14:58,220 WARN  [billing] Invoice 4711 has no due date, using default of 30 days
+2026-12-18 08:14:59,014 ERROR [billing] Invoice export failed
+Traceback (most recent call last):
+  File "/app/billing/job.py", line 31, in run
+    exporter.export(invoice)
+  File "/app/billing/export.py", line 57, in export
+    writer.write(path)
+  File "/app/billing/pdf.py", line 22, in write
+    open(path, "wb")
+FileNotFoundError: [Errno 2] No such file or directory: 'exports/2026-11/invoice-4712.pdf'
+2026-12-18 08:15:00,330 INFO  [billing] Export finished: 127 succeeded, 1 failed
