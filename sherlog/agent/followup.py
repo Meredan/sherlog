@@ -79,9 +79,7 @@ def spoken_summary(report: Report) -> str:
     fix = ""
     if report.fix is not None and report.fix.explanation.strip():
         fix = _first_sentence(report.fix.explanation)
-    text = (
-        f"{summary} The root cause is {cause} Suggested fix: {fix} Confidence is {report.confidence}."
-    )
+    text = f"{summary} The root cause is {cause} Suggested fix: {fix} Confidence is {report.confidence}."
     return clip_words(speakable(text), 60)
 
 
@@ -147,9 +145,7 @@ async def ask(
 
         workspace = settings.data_dir / "runs" / incident.id
         workspace.mkdir(parents=True, exist_ok=True)
-        text = await grok_followup(
-            settings, workspace, question, report_json=_report_json(incident.report)
-        )
+        text = await grok_followup(settings, workspace, question, report_json=_report_json(incident.report))
     else:
         text = await _ask_openai(settings, client, messages)
     if style == "voice":

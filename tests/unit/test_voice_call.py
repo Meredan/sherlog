@@ -146,9 +146,7 @@ async def test_worker_emits_one_call_after_a_watched_incident(settings_tmp):
     settings = settings_tmp.model_copy(update={"mazed_call_mode": "browser"})
     store = Store(settings.data_dir)
     store.load()
-    incident = make_incident(
-        settings, Path(REPO) / "samples" / "logs" / "healthy.log", origin="watch"
-    )
+    incident = make_incident(settings, Path(REPO) / "samples" / "logs" / "healthy.log", origin="watch")
     store.add(incident)
     bus = EventBus()
     subscription = bus.subscribe()
@@ -198,9 +196,7 @@ def test_import_does_not_load_the_mazed_plugin():
     import sherlog.voice_agent as voice_agent
 
     assert "livekit.plugins.mazed" not in sys.modules
-    assert voice_agent.INSTRUCTIONS.startswith(
-        "You are Sherlog, the on-call engineer for an AI agent fleet."
-    )
+    assert voice_agent.INSTRUCTIONS.startswith("You are Sherlog, the on-call engineer for an AI agent fleet.")
     source = inspect.getsource(voice_agent.entrypoint)
     assert "import livekit.plugins.mazed" in source
     assert 'voice="sophie"' in source

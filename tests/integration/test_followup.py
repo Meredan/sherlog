@@ -114,18 +114,14 @@ async def test_ask_stores_a_text_turn_and_sends_no_tools(app_client, fake_llm):
 
 async def test_ask_without_a_report_is_409(app_client):
     incident = _plant(app_client, report=None, incident_id="inc_bbbb2222")
-    response = await app_client.post(
-        f"/api/incidents/{incident.id}/ask", json={"question": "What broke?"}
-    )
+    response = await app_client.post(f"/api/incidents/{incident.id}/ask", json={"question": "What broke?"})
     assert response.status_code == 409
     assert response.json()["detail"] == "no report yet"
 
 
 async def test_ask_rejects_a_question_over_500_characters(app_client):
     incident = _plant(app_client, report=_report(), incident_id="inc_cccc3333")
-    response = await app_client.post(
-        f"/api/incidents/{incident.id}/ask", json={"question": "x" * 501}
-    )
+    response = await app_client.post(f"/api/incidents/{incident.id}/ask", json={"question": "x" * 501})
     assert response.status_code == 422
     assert response.json()["detail"] == "question must be 1 to 500 characters"
 
