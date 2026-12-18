@@ -1,0 +1,49 @@
+[
+  {
+    "id": "missing-address",
+    "title": "Missing address",
+    "button_label": "Missing address",
+    "requests": [
+      {"method": "POST", "path": "/tickets", "body": {"customer_id": 3}}
+    ],
+    "sample_log": "samples/logs/missing-address.log",
+    "expected": {
+      "root_cause_file": "tools/crm.py",
+      "category": "code",
+      "must_mention": ["address"],
+      "must_not_blame": null
+    }
+  },
+  {
+    "id": "bad-config",
+    "title": "Bad config",
+    "button_label": "Bad config",
+    "requests": [
+      {"method": "POST", "path": "/research", "body": {"topic": "pool sizing", "mode": "deep"}}
+    ],
+    "sample_log": "samples/logs/bad-config.log",
+    "expected": {
+      "root_cause_file": "config/agents.toml",
+      "category": "config",
+      "must_mention": ["temperature"],
+      "must_not_blame": null
+    }
+  },
+  {
+    "id": "pool-exhaustion",
+    "title": "Pool exhaustion",
+    "button_label": "Exhaust DB pool",
+    "requests": [
+      {"method": "POST", "path": "/scrape", "body": {"pages": 3}, "repeat": 3},
+      {"sleep_ms": 3000},
+      {"method": "GET", "path": "/inventory/A-100"}
+    ],
+    "sample_log": "samples/logs/pool-exhaustion.log",
+    "expected": {
+      "root_cause_file": "agents/scraper.py",
+      "category": "code",
+      "must_mention": ["leak", "connection"],
+      "must_not_blame": "inventory.py"
+    }
+  }
+]
