@@ -411,6 +411,8 @@ async def _invoke(
     on_step,
     output_format: str = "streaming-json",
 ) -> _Steps:
+    # Relative --cwd is resolved from the child's working directory. Pass an absolute path.
+    workspace = Path(workspace).resolve()
     env = _child_env(settings)
     if env is None:
         raise AnalysisError(_UNREACHABLE)
@@ -499,6 +501,7 @@ async def run_grok_analysis(incident: Incident, *, settings: Settings, on_step) 
 
 async def grok_followup(settings: Settings, workspace: Path, question: str, *, report_json: str) -> str:
     """One follow-up in the same workspace. Phase 7 calls this. No tools, JSON output."""
+    workspace = Path(workspace).resolve()
     prompt = (
         "Answer only from the report, do not use tools.\n\n"
         f"Report:\n{report_json}\n\nQuestion: {redact(question)}"

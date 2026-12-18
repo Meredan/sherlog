@@ -287,7 +287,7 @@ async def test_steps_report_and_workspace(tmp_path, monkeypatch):
     assert "--output-format" in argv and "streaming-json" in argv
     assert "--session-id" in argv
     assert "--cwd" in argv
-    assert str(workspace) in argv
+    assert str(workspace.resolve()) in argv
 
 
 async def test_step_limit_sends_sigterm_and_one_resume(tmp_path, monkeypatch):
