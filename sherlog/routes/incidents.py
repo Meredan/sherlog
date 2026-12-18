@@ -7,6 +7,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
+from sherlog import llm
+from sherlog.agent.followup import ask, record_turn
+from sherlog.agent.loop import AnalysisError
 from sherlog.ingest import create_incident
 from sherlog.models import Incident, IncidentSummary
 from sherlog.routes.meta import UPLOAD_LIMIT_BYTES
@@ -164,6 +167,29 @@ async def analyze_again(request: Request, incident_id: str) -> dict:
     state.bus.publish("incident.updated", _summary(incident))
     state.worker.enqueue(incident.id)
     return {"id": incident.id, "status": "queued"}
+
+
+@router.post("/{incident_id}/ask")
+async def ask_about(request: Request, incident_id: str) -> dict:
+    """One follow-up under the report. 409 until a report exists. The turn is kept on the incident."""
+    incident = _incident_or_404(request, incident_id)
+    data = await _read_json(request)
+    question = data.get("question")
+    if not isinstance(question, str) or not 1 <= len(question) <= 500:
+        raise HTTPException(422, "question must be 1 to 500 characters")
+    if incident.report is None:
+        raise HTTPException(409, "no report yet")
+    settings = request.app.state.settings
+    try:
+        async with llm.make_client(settings) as client:
+            answer = await ask(incident, question, style="text", settings=settings, client=client)
+    except AnalysisError as error:
+        raise HTTPException(502, str(error)) from None
+    turn = record_turn(incident, question, answer, "text")
+    state = request.app.state
+    state.store.update(incident)
+    state.bus.publish("incident.updated", _summary(incident))
+    return {"answer": answer, "turn": turn.model_dump(mode="json")}
 
 
 @router.get("/{incident_id}/patch")
