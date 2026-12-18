@@ -6,16 +6,55 @@ Sherlog is the on-call engineer for your AI agents. When one breaks, it investig
 
 ## Run the demo in 5 steps
 
-You need Python 3.12 and [uv](https://docs.astral.sh/uv/). Run every command from this directory.
+Sherlog and the agent fleet run on the server. The page is not public: you open it on your laptop through an SSH tunnel at `localhost`.
 
-**1. Install.**
+**1. Open the tunnel.** On your laptop:
+
+```bash
+ssh -i ~/.ssh/<your-key> -L 8000:localhost:8000 ec2-user@<server-ip>
+```
+
+Keep this terminal open. It is the tunnel and your shell on the server.
+
+**2. Go to the project.** In that SSH session:
+
+```bash
+cd ~/sherlog/repo
+```
+
+The first time only, install it and connect an LLM in `.env` (see [First-time setup](#first-time-setup)).
+
+**3. Start the fleet and Sherlog.** Inside tmux, so they keep running when SSH drops:
+
+```bash
+tmux new -s demo
+./scripts/dev.sh
+```
+
+The fleet listens on `127.0.0.1:8081`, Sherlog on `127.0.0.1:8000`. Ctrl+C stops both. Leave tmux with Ctrl+B then D, come back with `tmux attach -t demo`.
+
+**4. Open the page on your laptop.** Go to <http://localhost:8000>. The pills in the header should show the LLM, the watch, and the fleet as ready.
+
+**5. Break something.** Press one of the three Break it buttons (see [Demo](#demo)). Sherlog opens an incident, streams the investigation, and shows the cause with a proposed diff. Then the "Incoming call from Sherlog" banner appears. Press Accept to talk to Sherlog.
+
+The voice call needs the voice agent in a second tmux window (Ctrl+B then C):
+
+```bash
+uv run python -m sherlog.voice_agent dev
+```
+
+It reads `MAZED_ENABLED=true`, `VOICE_TOKEN`, the LiveKit keys and the Mazed key from `.env`. Without it, the demo still runs up to the report.
+
+### First-time setup
+
+You need Python 3.12 and [uv](https://docs.astral.sh/uv/). In `~/sherlog/repo`:
 
 ```bash
 cp .env.example .env
 uv sync
 ```
 
-**2. Connect an LLM.** Open `.env` and pick one backend. A Grok subscription:
+Then pick an LLM backend in `.env`. A Grok subscription:
 
 ```bash
 LLM_BACKEND=grok_cli
@@ -31,27 +70,7 @@ LLM_API_KEY=your-key
 LLM_MODEL=your-model
 ```
 
-More options are in [Swap the LLM](#swap-the-llm).
-
-**3. Start the agent fleet and Sherlog.** One script starts both. Ctrl+C stops both.
-
-```bash
-./scripts/dev.sh
-```
-
-The fleet listens on `127.0.0.1:8081`, Sherlog on `127.0.0.1:8000`.
-
-**4. Open the page.** Go to <http://127.0.0.1:8000>. On a remote server, open a tunnel first and then use the same address:
-
-```bash
-ssh -L 8000:127.0.0.1:8000 you@your-server
-```
-
-The pills in the header should show the LLM, the watch, and the fleet as ready.
-
-**5. Break something.** Press one of the three Break it buttons (see [Demo](#demo)). The fleet writes an error into `logs/fleet.log`, Sherlog opens an incident, streams the investigation, and shows the cause with a proposed diff. Then the "Incoming call from Sherlog" banner appears. When the fleet is down, the same button replays the saved sample.
-
-The voice call needs `MAZED_ENABLED=true`, `VOICE_TOKEN`, the LiveKit keys and the Mazed key in `.env`, plus the voice agent in a third terminal: `uv run python -m sherlog.voice_agent dev`. Without them, the demo still runs up to the report.
+More options are in [Swap the LLM](#swap-the-llm). To run everything on your own machine instead, skip the tunnel in step 1 and use the same address.
 
 To investigate one log without the page:
 
