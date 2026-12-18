@@ -7,7 +7,7 @@ import pytest
 from openai import AsyncOpenAI
 
 from sherlog.models import ReportIn
-from tests.fake_llm.server import ScriptError, create_fake_app, resolve_report
+from tests.fake_llm.server import SCRIPTS_DIR, ScriptError, create_fake_app, resolve_report, select_script
 
 pytestmark = [pytest.mark.p1]
 
@@ -86,14 +86,13 @@ def test_forced_tool_choice_returns_report_immediately(fake_llm):
 
 
 def test_missing_scenario_script_falls_back_to_default(fake_llm):
-    """TypeError selects missing-address; until that file exists the answer is the default script."""
+    """FAKE:SLOW selects slow. That file does not exist, so the answer is default.json."""
     messages = [
         {"role": "system", "content": "You are Sherlog."},
-        {
-            "role": "user",
-            "content": "Incident: TypeError: 'NoneType' object is not subscriptable\nLog file: fleet.log\n",
-        },
+        {"role": "user", "content": "Incident: FAKE:SLOW\nLog file: fleet.log\n"},
     ]
+    assert select_script(messages) == "slow"
+    assert not (SCRIPTS_DIR / "slow.json").is_file()
     _, name, _ = single_tool_call(complete(fake_llm.base_url, request_body(messages)))
     assert name == "list_log_files"
 
