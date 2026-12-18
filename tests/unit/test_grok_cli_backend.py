@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from sherlog.agent.grok_backend import check_grok, grok_followup, run_grok_analysis
+from sherlog.agent.grok_backend import _child_env, check_grok, grok_followup, run_grok_analysis
 from sherlog.config import Settings
 from sherlog.ingest import create_incident
 from sherlog.llm import check
@@ -20,8 +20,15 @@ import signal
 import sys
 import time
 
-record = os.environ["GROK_FAKE_RECORD"]
-signal_path = os.environ["GROK_FAKE_SIGNAL"]
+def _control():
+    path = os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), "grok-fake.json")
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+_control_data = _control()
+record = _control_data["record"]
+signal_path = _control_data["signal"]
 
 
 def note(payload):
@@ -61,10 +68,10 @@ if "--session-id" in args:
 elif "--resume" in args:
     session = args[args.index("--resume") + 1]
 
-mode = os.environ.get("GROK_FAKE_MODE", "ok")
+mode = _control_data.get("mode", "ok")
 resume = "--resume" in args
 if mode == "limit" and not resume:
-    count = int(os.environ.get("GROK_FAKE_CALLS", "3"))
+    count = int(_control_data.get("calls", "3"))
     for number in range(count):
         call_id = f"call-{number}"
         emit(
@@ -118,7 +125,7 @@ emit(
         "rawOutput": {"type": "ReadFile"},
     }
 )
-report = open(os.environ["GROK_FAKE_REPORT"], encoding="utf-8").read()
+report = open(_control_data["report"], encoding="utf-8").read()
 emit({"type": "text", "data": "```json\\n" + report + "\\n```"})
 emit({"type": "end", "stopReason": "end_turn", "sessionId": session, "cwd": "/tmp"})
 """
@@ -137,12 +144,20 @@ def _install_fake(tmp_path: Path, mode: str) -> tuple[Path, Path, Path, dict[str
     signal_path = tmp_path / "signals.txt"
     record.write_text("", encoding="utf-8")
     signal_path.write_text("", encoding="utf-8")
+    control = {
+        "record": str(record),
+        "signal": str(signal_path),
+        "mode": mode,
+        "report": str(tmp_path / "report.json"),
+        "calls": "3",
+    }
+    (tmp_path / "grok-fake.json").write_text(json.dumps(control), encoding="utf-8")
     env = {
-        "GROK_FAKE_RECORD": str(record),
-        "GROK_FAKE_SIGNAL": str(signal_path),
+        "GROK_FAKE_RECORD": control["record"],
+        "GROK_FAKE_SIGNAL": control["signal"],
         "GROK_FAKE_MODE": mode,
-        "GROK_FAKE_REPORT": str(tmp_path / "report.json"),
-        "GROK_FAKE_CALLS": "3",
+        "GROK_FAKE_REPORT": control["report"],
+        "GROK_FAKE_CALLS": control["calls"],
     }
     return script, record, signal_path, env
 
@@ -379,3 +394,22 @@ def test_openai_backend_stays_unconfigured_without_a_key():
     assert settings.llm_configured is False
     ready = settings.model_copy(update={"llm_backend": "grok_cli", "llm_api_key": "", "llm_model": ""})
     assert ready.llm_configured is True
+
+
+def test_child_env_is_a_whitelist(tmp_path, monkeypatch):
+    script, _record, _signal_path, _env = _install_fake(tmp_path, "ok")
+    monkeypatch.setenv("MAZED_API_KEY", "secret")
+    monkeypatch.setenv("LLM_API_KEY", "secret")
+    monkeypatch.setenv("LIVEKIT_API_KEY", "secret")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+    settings = _settings(tmp_path, script)
+    env = _child_env(settings)
+    assert env is not None
+    assert env["HOME"] == str(tmp_path / "grok-home")
+    assert "MAZED_API_KEY" not in env
+    assert "LLM_API_KEY" not in env
+    assert "LIVEKIT_API_KEY" not in env
+    assert "secret" not in env.values()
+    assert not any(key.startswith("XDG_") for key in env)
+    assert set(env) <= {"PATH", "LANG", "LC_ALL", "TERM", "TZ", "HOME"}

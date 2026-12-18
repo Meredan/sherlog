@@ -4,9 +4,11 @@ One workspace per run holds a redacted copy of the incident log and a filtered c
 source tree. The model runs as ``grok -p`` with ``streaming-json``. Tool events become
 steps. The report JSON goes through ``build_report`` against the real files.
 
-``HOME`` is always ``GROK_HOME``. ``--no-auto-update`` is not a flag in grok 1.0.112 and is
-never added. Reads outside the workspace are blocked by ``--sandbox strict`` (the default
-``GROK_EXTRA_ARGS``), which is the only profile that did so in the verification.
+``HOME`` is always ``GROK_HOME``. The child receives only ``PATH``, ``LANG``, ``LC_ALL``,
+``TERM``, and ``TZ`` besides that home. ``XDG_*`` is never passed. ``--no-auto-update`` is
+not a flag in grok 1.0.112 and is never added. Reads outside the workspace are blocked by
+``--sandbox strict`` (the default ``GROK_EXTRA_ARGS``), which is the only profile that did
+so in the verification.
 """
 
 import asyncio
@@ -111,15 +113,25 @@ def _analysis_prompt(settings: Settings, incident: Incident) -> str:
     return f"{rules}\n\n{layout}\n\n{prompts.start_message(incident, source_available=source)}"
 
 
+# ``--sandbox strict`` hides files outside the workspace. It does not hide the environment.
+_CHILD_ENV_ALLOW = ("PATH", "LANG", "LC_ALL", "TERM", "TZ")
+
+
 def _child_env(settings: Settings) -> dict[str, str] | None:
-    """Environment for a grok child. ``HOME`` is ``GROK_HOME`` and nothing else."""
+    """Environment for a grok child.
+
+    Only ``PATH``, ``LANG``, ``LC_ALL``, ``TERM``, and ``TZ`` are copied.
+    ``HOME`` is ``GROK_HOME``. Anything named ``XDG_*`` is dropped.
+    """
     home = settings.grok_home.strip()
     if not home:
         return None
-    env = os.environ.copy()
+    env = {
+        key: os.environ[key] for key in _CHILD_ENV_ALLOW if key in os.environ and not key.startswith("XDG_")
+    }
     env["HOME"] = home
-    env.pop("XDG_CONFIG_HOME", None)
-    env.pop("XDG_DATA_HOME", None)
+    for key in [key for key in env if key.startswith("XDG_")]:
+        del env[key]
     return env
 
 
